@@ -189,7 +189,7 @@ static QDF_STATUS __dp_ipa_tx_buf_smmu_mapping(
 	qdf_nbuf_t nbuf;
 	uint32_t buf_len;
 
-	if (!ipa_is_ready()) {
+	if (!qdf_ipa_is_ready()) {
 		dp_info("IPA is not READY");
 		return 0;
 	}

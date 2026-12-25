@@ -10,6 +10,16 @@
 # Each configuration option enables a list of files.
 ifneq ($(KERNELRELEASE),)
 		obj-$(CONFIG_TOUCHSCREEN_SYNAPTICS_TCM_SPI)	+= synaptics_tcm_spi.o
+# Kconfig has two definitions of TOUCHSCREEN_SYNAPTICS_TCM_SPI across the
+# generic synaptics_tcm and s3908p directories.  With the s3908p driver and
+# TCM_CORE built in, olddefconfig leaves TCM_SPI unset, so the bus file is not
+# linked and syna_tcm_bus_init is undefined.  Link the s3908p bus with its
+# core whenever the duplicated SPI symbol is not available.
+ifeq ($(CONFIG_TOUCHSCREEN_SYNAPTICS_TCM_SPI),)
+ifneq ($(CONFIG_TOUCHSCREEN_SYNAPTICS_TCM_CORE),)
+		obj-$(CONFIG_TOUCHSCREEN_SYNAPTICS_TCM_CORE)	+= synaptics_tcm_spi.o
+endif
+endif
 		obj-$(CONFIG_TOUCHSCREEN_SYNAPTICS_TCM_CORE)	+= synaptics_tcm_core_module.o
 		synaptics_tcm_core_module-y := synaptics_tcm_core.o synaptics_tcm_touch.o
 		obj-$(CONFIG_TOUCHSCREEN_SYNAPTICS_TCM_REFLASH)	+= synaptics_tcm_reflash.o

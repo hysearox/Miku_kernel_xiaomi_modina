@@ -8157,11 +8157,20 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 				__func__);
 		} else {
 			if (mi2s_audio_intf) {
+#ifdef CONFIG_TARGET_PRODUCT_ZIJIN
+				/* Zijin routes speakers over TDM and mics over CDC DMA.
+				 * The legacy MI2S links depend on obsolete DT properties
+				 * that are absent from the official A14 device tree.
+				 */
+				dev_info(dev, "%s: skipping legacy MI2S links on Zijin\n",
+					 __func__);
+#else
 				memcpy(msm_lahaina_dai_links + total_links,
 					msm_mi2s_be_dai_links,
 					sizeof(msm_mi2s_be_dai_links));
 				total_links +=
 					ARRAY_SIZE(msm_mi2s_be_dai_links);
+#endif
 			}
 		}
 #ifndef CONFIG_AUXPCM_DISABLE
