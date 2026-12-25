@@ -1,0 +1,143 @@
+name: Build Zijin A14 kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_modules:
+        description: "Also build loadable modules (not needed for the integrated WLAN/audio/camera configuration)"
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches:
+      - Blooming
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zijin-a14-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOOLCHAIN_REPO: https://github.com/qssn70/clang-r383902b1.git
+  TOOLCHAIN_SHA: ee0b031b15b84eab8d6a9da7c699fd57cafadc5b
+  TARGET_KERNEL_VERSION: "5.4.274"
+  TARGET_LOCALVERSION: "-qgki-g07a0d7446d58"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bc bison flex build-essential libssl-dev libelf-dev \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libncurses-dev device-tree-compiler cpio rsync kmod \
+            python3 python-is-python3 zip unzip xz-utils zstd lz4 \
+            dwarves zlib1g-dev libyaml-dev perl curl git
+          make --version | head -1
+          python3 --version
+
+      - name: Cache pinned Android Clang r383902b1
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: android-clang-r383902b1-ee0b031b15b8-v1
+
+      - name: Fetch pinned Android Clang r383902b1
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth=1 "$TOOLCHAIN_REPO" toolchain
+          if [ "$(git -C toolchain rev-parse HEAD)" != "$TOOLCHAIN_SHA" ]; then
+            git -C toolchain fetch --depth=1 origin "$TOOLCHAIN_SHA"
+            git -C toolchain checkout --detach "$TOOLCHAIN_SHA"
+          fi
+          test "$(git -C toolchain rev-parse HEAD)" = "$TOOLCHAIN_SHA"
+          toolchain/bin/clang --version | head -1
+
+      - name: Build Image.gz and compare vendor ABI
+        shell: bash
+        env:
+          KERNEL_DIR: ${{ github.workspace }}
+          TOOLCHAIN_DIR: ${{ github.workspace }}/toolchain
+          BUILD_MODULES: ${{ inputs.build_modules && '1' || '0' }}
+        run: |
+          set -o pipefail
+          bash scripts/zijin-a14/build.sh 2>&1 | tee build.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Add ABI report to job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Zijin Blooming build / stock ABI report"
+            echo
+            echo '```text'
+            cat dist/stock-abi-report.txt 2>/dev/null || echo "ABI report unavailable (build failed earlier)."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zijin-a14-${{ github.run_number }}
+          path: |
+            dist/Image
+            dist/Image.gz
+            dist/System.map
+            dist/Module.symvers
+            dist/kernel.config
+            dist/utsrelease.h
+            dist/compile.h
+            dist/SHA256SUMS
+            dist/stock-abi-report.json
+            dist/stock-abi-report.txt
+            dist/kernel-modules.tar.gz
+            build.log
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zijin-a14-failure-${{ github.run_number }}
+          path: |
+            build.log
+            out/.config
+            dist/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Show failure tail
+        if: failure()
+        shell: bash
+        run: tail -150 build.log || true
+
+      - name: Publish failure tail as a public check annotation
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f build.log ]; then
+            message=$(tail -80 build.log | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'BEGIN{ORS="%0A"} {print}')
+            echo "::error title=Build log tail (last 80 lines)::${message}"
+          fi
