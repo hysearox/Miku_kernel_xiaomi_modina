@@ -22,8 +22,8 @@ concurrency:
 env:
   TOOLCHAIN_REPO: https://github.com/qssn70/clang-r383902b1.git
   TOOLCHAIN_SHA: ee0b031b15b84eab8d6a9da7c699fd57cafadc5b
-  TARGET_KERNEL_VERSION: "5.4.274"
-  TARGET_LOCALVERSION: "-qgki-g07a0d7446d58"
+  TARGET_KERNEL_VERSION: "5.4.302"
+  TARGET_LOCALVERSION: "-qgki"
 
 jobs:
   build:

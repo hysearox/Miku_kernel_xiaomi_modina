@@ -18,7 +18,7 @@ are still available through the workflow's `build_modules` input.
 The resulting `dist/Image` targets:
 
 ```text
-5.4.274-qgki-g07a0d7446d58
+5.4.302-qgki
 ```
 
 Current integrated hardware support includes display/touch, USB, battery,

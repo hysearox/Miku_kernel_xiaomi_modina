@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the Blooming kernel for Zijin while presenting the stock A14 release
-# string to vendor modules. This script only builds artifacts; it never flashes.
+# Build the Blooming kernel for Zijin using Blooming's own kernel version.
+# This script only builds artifacts; it never flashes.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,9 +12,10 @@ DIST_DIR="${DIST_DIR:-$ROOT/dist}"
 JOBS="${JOBS:-$(nproc)}"
 BUILD_MODULES="${BUILD_MODULES:-0}"
 
-# Expected release of stock HyperOS OS1.0.12.0.ULPCNXM (Android 14).
-TARGET_KERNEL_VERSION="${TARGET_KERNEL_VERSION:-5.4.274}"
-TARGET_LOCALVERSION="${TARGET_LOCALVERSION:--qgki-g07a0d7446d58}"
+# Use the kernel's own 5.4.302 version and the vendor QGKI suffix from the
+# lahaina QGKI config.
+TARGET_KERNEL_VERSION="${TARGET_KERNEL_VERSION:-5.4.302}"
+TARGET_LOCALVERSION="${TARGET_LOCALVERSION:--qgki}"
 TARGET_RELEASE="$TARGET_KERNEL_VERSION$TARGET_LOCALVERSION"
 
 export ARCH=arm64
@@ -34,13 +35,8 @@ export HOSTCC=/usr/bin/gcc
 export HOSTCXX=/usr/bin/g++
 export HOSTLD=/usr/bin/ld
 export HOSTAR=/usr/bin/ar
-export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-builder}"
-export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-pangu-build-component-vendor-430714-slp6z-8hr12-f91r5}"
-export KBUILD_BUILD_VERSION="${KBUILD_BUILD_VERSION:-1}"
-export KBUILD_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Wed Feb 12 08:26:37 UTC 2025}"
-export KBUILD_BUILD_UTS_VERSION="${KBUILD_BUILD_UTS_VERSION:-#1 SMP PREEMPT $KBUILD_BUILD_TIMESTAMP f2fs-hash:f16cacf9aa}"
-export KBUILD_BUILD_COMPILER="${KBUILD_BUILD_COMPILER:-Android (6877366 based on r383902b1) clang version 11.0.2 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79), LLD 11.0.2 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79)}"
-export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date -u -d "$KBUILD_BUILD_TIMESTAMP" +%s)}"
+# Do not override KBUILD_BUILD_* here. With them unset, scripts/mkcompile_h
+# records the real build user, host, timestamp, compiler banner and UTS_VERSION.
 export LC_ALL=C TZ=UTC
 
 MAKE_ARGS=(
@@ -115,7 +111,7 @@ scripts/kconfig/merge_config.sh -m -O "$OUT_DIR" "$OUT_DIR/.config" \
 
 # Boot/ABI-critical overrides. LOCALVERSION_AUTO is disabled and LOCALVERSION=
 # is passed on make's command line so scripts/setlocalversion cannot append a
-# git suffix or a '+' to the exact stock release string.
+# git suffix or a '+' to the expected Blooming release string.
 scripts/config --file "$OUT_DIR/.config" \
   --set-str LOCALVERSION "$TARGET_LOCALVERSION" \
   --disable LOCALVERSION_AUTO \
