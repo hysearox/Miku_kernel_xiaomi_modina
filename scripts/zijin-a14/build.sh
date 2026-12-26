@@ -122,6 +122,7 @@ scripts/config --file "$OUT_DIR/.config" \
   --enable IKCONFIG_PROC \
   --enable CFI_CLANG_SHADOW \
   --enable CMDLINE_EXTEND \
+  --enable BPF_STREAM_PARSER \
   --set-str CMDLINE "ramoops_memreserve=4M"
 
 # Stock A14 leaves the outdated QPNP LDO vibrator off: on Zijin, the
@@ -177,6 +178,7 @@ for required in \
   'CONFIG_IKCONFIG_PROC=y' \
   '# CONFIG_LOCALVERSION_AUTO is not set' \
   '# CONFIG_LEDS_QPNP_VIBRATOR_LDO is not set' \
+  'CONFIG_BPF_STREAM_PARSER=y' \
   'CONFIG_CMDLINE_EXTEND=y'; do
   grep -Fqx "$required" "$OUT_DIR/.config" || die "missing required config: $required"
 done
