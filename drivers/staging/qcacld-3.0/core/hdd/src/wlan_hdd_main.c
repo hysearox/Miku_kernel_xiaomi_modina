@@ -18097,11 +18097,22 @@ static int hdd_module_init(void)
 #else
 static int __init hdd_module_init(void)
 {
-	int ret = -EINVAL;
+	int ret;
 
 	ret = wlan_init_sysfs();
-	if (ret)
+	if (ret) {
 		hdd_err("Failed to create sysfs entry");
+		return ret;
+	}
+
+	/*
+	 * Built-in qcacld has no module_init-time wlan.ko insertion path.
+	 * Expose the same /dev/wlan control device that the loadable module
+	 * creates, so Wifi HAL can request the actual driver load with "ON".
+	 */
+	ret = wlan_hdd_state_ctrl_param_create();
+	if (ret)
+		hdd_err("Failed to create wlan state control device");
 
 	return ret;
 }
